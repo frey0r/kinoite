@@ -1,6 +1,6 @@
 # Kinoite-Image
 
-Stand: 2026-11-24
+Stand: 2026-11-30
 
 Dieses Repo baut ein eigenes Fedora-Kinoite-Image mit BlueBuild auf GitHub Actions. Es ergänzt das offizielle Kinoite um Codecs, Hardware-Werkzeuge für einen AMD-Desktop, Sunshine, VS Code und Kommandozeilen-Werkzeuge für Claude Code. Das README ist eine Notiz für den eigenen Gebrauch und beschreibt Inhalt, Umstieg, Updates und Rückweg.
 
@@ -21,7 +21,7 @@ Die folgende Tabelle zeigt, was das Rezept `recipes/recipe.yml` gegenüber dem o
 | Editor | `code` (VS Code) | Repo von Microsoft |
 | Werkzeuge für Claude Code | siehe [Werkzeuge für Claude Code](#werkzeuge-für-claude-code) | Fedora |
 | Kernelmodule beim Start | `ntsync`, `nct6775` in `/usr/lib/modules-load.d` | dieses Repo |
-| udev-Regeln | Tinker 75 (QMK), 8BitDo, `energy_uj` lesbar für MangoHud, in `/usr/lib/udev/rules.d` | dieses Repo |
+| udev-Regeln | Tinker 75 und GMMK Pro (beide QMK), 8BitDo, `energy_uj` lesbar für MangoHud, in `/usr/lib/udev/rules.d` | dieses Repo |
 | Entfernt | `firefox`, `firefox-langpacks` | – |
 
 RPM Fusion, die COPRs und das Repo von Microsoft sind nur während des Builds aktiv. Das Modul `dnf` entfernt sie am Ende wieder (`cleanup: true`). Das Repo von Microsoft steht in der Datei `files/dnf/vscode.repo` mit Signaturprüfung, weil Microsofts eigene Datei `config.repo` die Prüfung abschaltet.
@@ -200,3 +200,4 @@ Der Befehl `rpm-ostree rebase fedora:fedora/45/x86_64/kinoite` funktioniert aus 
 - 2026-11-24: Sunshine aus dem COPR `lizardbyte/beta`, VS Code aus dem Repo von Microsoft und 22 Werkzeuge für Claude Code aufgenommen. Beim Umstieg kommt die Sunshine-Schicht weg. Echtes chunkah-Update gemessen, Werte im Abschnitt „Updates“.
 - 2026-11-24: Umstieg erledigt, der Rechner läuft auf dem signierten Image. Rückweg korrigiert: Dem Image fehlt die OSTree-Remote `fedora`, der Weg zurück führt über das Container-Image von Fedora. MuPDF bringt nur einen sichtbaren Menüeintrag mit.
 - 2026-11-24: Chromium aufgenommen, als Browser mit Fenster für WebUSB und WebHID. Brave ist deinstalliert.
+- 2026-11-30: udev-Regel `51-gmmk-pro.rules` für die GMMK Pro aufgenommen (Raw HID der Firmware frey0r und STM32-Bootloader der rev1-Platine). Die lokale Kopie im Ordner `/etc/udev/rules.d` kann weg, sobald das Image mit der Regel läuft.

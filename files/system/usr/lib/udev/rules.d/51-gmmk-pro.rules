@@ -1,0 +1,6 @@
+# Glorious GMMK Pro ISO (QMK-Firmware frey0r) – Zugriff für den angemeldeten Benutzer
+# Tastatur im Normalbetrieb (Raw HID für das Spickzettel-Widget und spätere LED-Rückmeldung)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="320f", ATTRS{idProduct}=="5044", TAG+="uaccess"
+# STM32-Bootloader der rev1-Platine (dfu-util) zum Firmware-Aufspielen
+SUBSYSTEMS=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess"
+# Den WestBerry-Bootloader der rev2-Platine (342d:dfa0) deckt schon 50-tinker.rules ab.
