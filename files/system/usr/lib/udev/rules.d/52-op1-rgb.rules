@@ -1,0 +1,7 @@
+# Endgame Gear OP1 RGB (3367:1905) – Konfigurationskanal für den angemeldeten Benutzer
+# Gibt nur Interface 2 frei (Usage Page 0xFFA1), über das das Tool op1 die Einstellungen liest und schreibt.
+# Die Interfaces 0 und 1 (Bewegung, Tasten, Tastatur-Makros) bleiben root-only.
+# Zwei Zeilen, weil udev alle KERNELS/ATTRS einer Regel am selben Elterngerät prüft:
+# Zeile 1 erkennt das HID-Gerät der Maus, Zeile 2 das USB-Interface 2.
+SUBSYSTEM=="hidraw", KERNELS=="0003:3367:1905.*", ENV{OP1_RGB}="1"
+SUBSYSTEM=="hidraw", ENV{OP1_RGB}=="1", ATTRS{bInterfaceNumber}=="02", TAG+="uaccess"
