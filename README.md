@@ -1,6 +1,6 @@
 # Kinoite-Image
 
-Stand: 2026-12-07
+Stand: 2026-12-22
 
 Dieses Repo baut ein eigenes Fedora-Kinoite-Image mit BlueBuild auf GitHub Actions. Es ergänzt das offizielle Kinoite um Codecs, Hardware-Werkzeuge für einen AMD-Desktop, Sunshine, VS Code und Kommandozeilen-Werkzeuge für Claude Code. Das README ist eine Notiz für den eigenen Gebrauch und beschreibt Inhalt, Umstieg, Updates und Rückweg.
 
@@ -113,7 +113,29 @@ Am 2026-11-24 ist das echte Update gemessen worden, vor der Aufnahme der Werkzeu
 
 Die BlueBuild-Action ist per Commit-SHA eingebunden und nicht per Tag. Tags lassen sich verschieben, und die Action hat Zugriff auf den Signaturschlüssel. Die BlueBuild-CLI (`v0.9`) und chunkah (`latest`) holt die Action weiter ohne feste Version.
 
-Dependabot schlägt höhere Versionen der Action jeden Samstag als Pull Request vor. Diese Pull Requests mergen, sobald der PR-Build grün ist. So folgt die Action den Releases von BlueBuild, und jeder Merge zählt als Aktivität: GitHub schaltet geplante Builds nach 60 Tagen ohne Aktivität im Repo ab.
+Dependabot schlägt höhere Versionen der Action jeden Samstag als Pull Request vor. So folgt die Action den Releases von BlueBuild, und jeder Merge zählt als Aktivität: GitHub schaltet geplante Builds nach 60 Tagen ohne Aktivität im Repo ab.
+
+Der PR-Build eines Dependabot-Pull-Requests scheitert immer. Dependabot-Läufe bekommen das Secret `SIGNING_SECRET` nicht, und Dependabot-Commits signiert GitHub selbst. Ob ein Update taugt, zeigen die Release-Notes der Action und danach der Build auf dem Branch `main`. Im Browser lässt sich ein solcher Pull Request nicht mergen, siehe [Schutz des Repos](#schutz-des-repos).
+
+Alle Befehle der folgenden Anleitung laufen im Ordner `~/Projekte/Computer/Kinoite`. So wird ein Dependabot-Pull-Request lokal gemergt:
+
+1. Im Pull Request die Änderung und die verlinkten Release-Notes der Action lesen.
+2. Den Stand von GitHub holen:
+   ```sh
+   git fetch origin
+   ```
+3. Den Branch des Pull Requests mergen:
+   ```sh
+   git merge --no-ff origin/dependabot/github_actions/blue-build/github-action-VERSION
+   ```
+   Dabei `VERSION` durch die vorgeschlagene Version ersetzen, zum Beispiel `1.14.2`.
+4. Den Branch `main` pushen:
+   ```sh
+   git push origin main
+   ```
+   Ein Dialog fragt nach der Passphrase des Deploy-Keys.
+
+Ergebnis: GitHub zeigt den Pull Request als „Merged“, und der Build auf dem Branch `main` endet grün.
 
 ## Wöchentlicher Check
 
@@ -164,19 +186,48 @@ So wird auf die nächste Fedora-Version gewechselt:
 
 1. Einen Branch anlegen.
 2. Im Rezept den Wert `image-version` erhöhen.
-3. Einen Pull Request öffnen. Die Action baut das Image testweise, ohne es zu veröffentlichen.
-4. Wenn der Testbuild grün ist: den Pull Request mergen.
-5. Den Rechner mit dem Befehl `rpm-ostree upgrade` aktualisieren.
-6. Neu starten.
+3. Den Branch pushen.
+4. Einen Pull Request öffnen. Die Action baut das Image testweise, ohne es zu veröffentlichen.
+5. Wenn der Testbuild grün ist: den Branch lokal in den Branch `main` mergen. Im Browser lässt sich der Pull Request nicht mergen.
+6. Den Branch `main` pushen.
+7. Den Rechner mit dem Befehl `rpm-ostree upgrade` aktualisieren.
+8. Neu starten.
 
 Der Rechner folgt dem Tag `:latest`. Discover bietet deshalb keinen eigenen Wechsel der Fedora-Version an, der Wechsel geschieht nur über das Rezept.
 
 ## Signaturschlüssel
 
+Mit dem Signaturschlüssel signiert der Build das Image. Commits signiert ein eigener SSH-Schlüssel, siehe [Schutz des Repos](#schutz-des-repos).
+
 Der private Schlüssel liegt als Secret `SIGNING_SECRET` im Repo und als Datei im lokalen Tresor `~/Vaults/Wichtiges`. Er hat keine Passphrase, so verlangt es BlueBuild. Im Repo liegt nur der öffentliche Schlüssel `cosign.pub`.
 
 > [!CAUTION]
 > Den privaten Schlüssel nie committen. Wenn er neu erzeugt werden muss, prüft der Rechner das nächste Image gegen den alten Schlüssel und lehnt es ab. Dann führt nur der Weg über das Präfix `ostree-unverified-registry` zurück, wie beim [Umstieg](#auf-das-image-umsteigen).
+
+## Schutz des Repos
+
+Wer in dieses Repo schreibt, kann über den Build ein signiertes Image mit beliebigem Inhalt veröffentlichen. Der Rechner installiert es dann als root. Seit 2026-12-22 schützen deshalb zwei Schlösser das Repo:
+
+- **Schreiben nur per Deploy-Key**: Der Regelsatz „Nur Deploy-Key schreibt“ erlaubt das Ändern und Anlegen von Branches nur dem Deploy-Key `~/.ssh/kinoite-deploy`. Ein gestohlenes GitHub-Token kann damit weder pushen noch Commits über die API anlegen. Der Regelsatz „Verlauf schützen“ sperrt Force-Push und Löschen und verlangt signierte Commits.
+- **Build nur mit eigener Signatur**: Der Schritt „Signatur prüfen“ im Workflow lässt nur Commits bauen, die mit dem SSH-Schlüssel „Git-Signatur PC“ signiert sind. Commits, die GitHub selbst signiert, brechen dort ab, etwa aus der API oder aus einem Merge im Browser.
+
+Beide Regelsätze gelten für alle Branches außer denen mit dem Muster `dependabot/**`, damit Dependabot weiter Pull Requests öffnen kann. Auf diesen Branches schützt allein der Prüfschritt. Das GitHub-Token auf dem Rechner hat keine Rechte für Administration und Workflows. Es kann die Regelsätze und den Prüfschritt also nicht abschalten.
+
+Die folgende Liste zeigt, was daraus für die Arbeit am Repo folgt:
+
+- Jeder Commit auf dem Branch `main` muss mit dem SSH-Schlüssel „Git-Signatur PC“ signiert sein, sonst scheitert der nächste Build. Git signiert auf dem Rechner jeden Commit automatisch.
+- Bei jedem Push fragt ein Dialog nach der Passphrase des Deploy-Keys. Holen mit dem Befehl `git fetch` läuft weiter über HTTPS.
+- Im Browser lässt sich nichts mergen und keine Datei bearbeiten.
+- Der Prüfschritt liest den SSH-Schlüssel aus dem Wert `SIGNIERSCHLUESSEL` im Workflow desselben Commits. Ein Commit, der diesen Wert tauscht, muss deshalb schon mit dem künftigen Schlüssel signiert sein.
+
+Ein frisch geklontes Repo wird mit diesen Befehlen zum Pushen über den Deploy-Key eingerichtet:
+
+```sh
+git remote set-url --push origin git@github.com:frey0r/kinoite.git
+git config core.sshCommand 'env SSH_ASKPASS=/usr/bin/ksshaskpass SSH_ASKPASS_REQUIRE=force ssh -i ~/.ssh/kinoite-deploy -o IdentitiesOnly=yes -o IdentityAgent=none'
+```
+
+Rückweg: Beide Regelsätze unter *Settings → Rules → Rulesets* löschen. Den Schritt „Signatur prüfen“ und die Zeile `skip_checkout` aus dem Workflow entfernen.
 
 ## Rückweg
 
@@ -202,3 +253,4 @@ Der Befehl `rpm-ostree rebase fedora:fedora/45/x86_64/kinoite` funktioniert aus 
 - 2026-11-24: Chromium aufgenommen, als Browser mit Fenster für WebUSB und WebHID. Brave ist deinstalliert.
 - 2026-11-30: udev-Regel `51-gmmk-pro.rules` für die GMMK Pro aufgenommen (Raw HID der Firmware frey0r und STM32-Bootloader der rev1-Platine). Die lokale Kopie im Ordner `/etc/udev/rules.d` kann weg, sobald das Image mit der Regel läuft.
 - 2026-12-07: udev-Regel `52-op1-rgb.rules` für die Maus Endgame Gear OP1 RGB aufgenommen. Sie gibt dem angemeldeten Benutzer nur den Konfigurationskanal frei, Interface 2, für das eigene Tool `op1`. Die lokale Kopie im Ordner `/etc/udev/rules.d` kann weg, sobald das Image mit der Regel läuft.
+- 2026-12-22: Repo geschützt, Abschnitt „Schutz des Repos“: Schreiben nur per Deploy-Key, Build nur für Commits mit eigener SSH-Signatur. Dependabot-Pull-Requests und der Wechsel der Fedora-Version werden lokal gemergt. BlueBuild-Action auf Version 1.14.2 gehoben.
