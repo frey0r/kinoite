@@ -29,12 +29,44 @@ jobs:
           # !! Add your recipes here
           - recipe.yml
     steps:
+      # Sicherheitsprüfung 2026-12-21, Befund B2: Gebaut und signiert wird nur ein Commit,
+      # der mit dem Schlüssel „Git-Signatur PC“ signiert ist. Commits über die GitHub-API
+      # (die GitHub selbst signiert) oder mit fremden Schlüsseln brechen hier ab.
+      # Neuer Signierschlüssel: SIGNIERSCHLUESSEL ersetzen (Inhalt von ~/.ssh/git-signatur.pub).
+      - name: Auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # bei PRs der Merge-Commit samt beiden Eltern
+
+      - name: Signatur prüfen
+        shell: bash
+        env:
+          SIGNIERSCHLUESSEL: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFzioWUL4ZG001VbIPTVPlD1z4YgwLoZxyGnf/gyU8p/"
+          EREIGNIS: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          printf 'frey0r namespaces="git" %s\n' "$SIGNIERSCHLUESSEL" > "$RUNNER_TEMP/allowed_signers"
+          soll="G:$(printf '%s\n' "$SIGNIERSCHLUESSEL" | ssh-keygen -lf - | awk '{print $2}')"
+          # Bei PRs baut GitHub einen Merge-Commit; geprüft werden seine beiden Eltern.
+          if [ "$EREIGNIS" = pull_request ]; then commits="HEAD^1 HEAD^2"; else commits="HEAD"; fi
+          for c in $commits; do
+            kurz=$(git rev-parse --short "$c")
+            ist=$(git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/allowed_signers" log -1 --format='%G?:%GF' "$c")
+            if [ "$ist" != "$soll" ]; then
+              echo "::error::Commit $kurz ist nicht mit dem Signierschlüssel signiert (Ergebnis: ${ist:-leer})"
+              exit 1
+            fi
+            echo "Commit $kurz: Signatur in Ordnung"
+          done
+
       # the build is fully handled by the reusable github action
       - name: Build Custom Image
         # Per Commit-SHA festgenagelt: Tags lassen sich verschieben. Dependabot schlägt neue Versionen per PR vor.
         uses: blue-build/github-action@fb86c457fd3d0e13d5e9c1875c6305cf28b09234 # v1.14.0
         with:
           recipe: ${{ matrix.recipe }}
+          skip_checkout: true # schon ausgecheckt und geprüft, siehe „Signatur prüfen“
           cosign_private_key: ${{ secrets.SIGNING_SECRET }}
           registry_token: ${{ github.token }}
           pr_event_number: ${{ github.event.number }}
