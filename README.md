@@ -211,13 +211,14 @@ Wer in dieses Repo schreibt, kann über den Build ein signiertes Image mit belie
 - **Schreiben nur per Deploy-Key**: Der Regelsatz „Nur Deploy-Key schreibt“ erlaubt das Ändern und Anlegen von Branches nur dem Deploy-Key `~/.ssh/kinoite-deploy`. Ein gestohlenes GitHub-Token kann damit weder pushen noch Commits über die API anlegen. Der Regelsatz „Verlauf schützen“ sperrt Force-Push und Löschen und verlangt signierte Commits.
 - **Build nur mit eigener Signatur**: Der Schritt „Signatur prüfen“ im Workflow lässt nur Commits bauen, die mit dem SSH-Schlüssel „Git-Signatur PC“ signiert sind. Commits, die GitHub selbst signiert, brechen dort ab, etwa aus der API oder aus einem Merge im Browser.
 
-Beide Regelsätze gelten für alle Branches außer denen mit dem Muster `dependabot/**`, damit Dependabot weiter Pull Requests öffnen kann. Auf diesen Branches schützt allein der Prüfschritt. Das GitHub-Token auf dem Rechner hat keine Rechte für Administration und Workflows. Es kann die Regelsätze und den Prüfschritt also nicht abschalten.
+Beide Regelsätze gelten für alle Branches außer denen mit dem Präfix `dependabot/`, damit Dependabot weiter Pull Requests öffnen kann. Ausgeschlossen sind sie mit den Mustern `dependabot/**` und `dependabot/**/*`, denn das Muster `**` erfasst in Regelsätzen nur eine Ebene. Auf diesen Branches schützt allein der Prüfschritt. Das GitHub-Token auf dem Rechner hat keine Rechte für Administration und Workflows. Es kann die Regelsätze und den Prüfschritt also nicht abschalten.
 
 Die folgende Liste zeigt, was daraus für die Arbeit am Repo folgt:
 
 - Jeder Commit auf dem Branch `main` muss mit dem SSH-Schlüssel „Git-Signatur PC“ signiert sein, sonst scheitert der nächste Build. Git signiert auf dem Rechner jeden Commit automatisch.
 - Bei jedem Push fragt ein Dialog nach der Passphrase des Deploy-Keys. Holen mit dem Befehl `git fetch` läuft weiter über HTTPS.
 - Im Browser lässt sich nichts mergen und keine Datei bearbeiten.
+- Den Deploy-Key immer im Browser eintragen, unter *Settings → Deploy keys* mit **Allow write access**. Einen über ein Token eingetragenen Deploy-Key löscht GitHub, sobald die App des Tokens widerrufen wird.
 - Der Prüfschritt liest den SSH-Schlüssel aus dem Wert `SIGNIERSCHLUESSEL` im Workflow desselben Commits. Ein Commit, der diesen Wert tauscht, muss deshalb schon mit dem künftigen Schlüssel signiert sein.
 
 Ein frisch geklontes Repo wird mit diesen Befehlen zum Pushen über den Deploy-Key eingerichtet:
@@ -227,7 +228,7 @@ git remote set-url --push origin git@github.com:frey0r/kinoite.git
 git config core.sshCommand 'env SSH_ASKPASS=/usr/bin/ksshaskpass SSH_ASKPASS_REQUIRE=force ssh -i ~/.ssh/kinoite-deploy -o IdentitiesOnly=yes -o IdentityAgent=none'
 ```
 
-Rückweg: Beide Regelsätze unter *Settings → Rules → Rulesets* löschen. Den Schritt „Signatur prüfen“ und die Zeile `skip_checkout` aus dem Workflow entfernen.
+Rückweg: Beide Regelsätze unter *Settings → Rulesets* löschen. Den Schritt „Signatur prüfen“ und die Zeile `skip_checkout` aus dem Workflow entfernen.
 
 ## Rückweg
 
@@ -253,4 +254,4 @@ Der Befehl `rpm-ostree rebase fedora:fedora/45/x86_64/kinoite` funktioniert aus 
 - 2026-11-24: Chromium aufgenommen, als Browser mit Fenster für WebUSB und WebHID. Brave ist deinstalliert.
 - 2026-11-30: udev-Regel `51-gmmk-pro.rules` für die GMMK Pro aufgenommen (Raw HID der Firmware frey0r und STM32-Bootloader der rev1-Platine). Die lokale Kopie im Ordner `/etc/udev/rules.d` kann weg, sobald das Image mit der Regel läuft.
 - 2026-12-07: udev-Regel `52-op1-rgb.rules` für die Maus Endgame Gear OP1 RGB aufgenommen. Sie gibt dem angemeldeten Benutzer nur den Konfigurationskanal frei, Interface 2, für das eigene Tool `op1`. Die lokale Kopie im Ordner `/etc/udev/rules.d` kann weg, sobald das Image mit der Regel läuft.
-- 2026-12-22: Repo geschützt, Abschnitt „Schutz des Repos“: Schreiben nur per Deploy-Key, Build nur für Commits mit eigener SSH-Signatur. Dependabot-Pull-Requests und der Wechsel der Fedora-Version werden lokal gemergt. BlueBuild-Action auf Version 1.14.2 gehoben.
+- 2026-12-22: Repo geschützt, Abschnitt „Schutz des Repos“: Schreiben nur per Deploy-Key, Build nur für Commits mit eigener SSH-Signatur. Dependabot-Pull-Requests und der Wechsel der Fedora-Version werden lokal gemergt. BlueBuild-Action auf Version 1.14.2 gehoben. Ausschlussmuster `dependabot/**/*` ergänzt, Deploy-Key im Browser eingetragen.
